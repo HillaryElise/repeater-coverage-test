@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Repeater Signal Report</title>
+<style>
+  :root{
+    --color-bg: #ffffff;
+    --color-surface: #f2f4f7;
+    --color-ink: #0f1720;
+    --color-ink-soft: #46525e;
+    --color-border: #0f1720;
+
+    --color-primary: #0b57d0;
+    --color-primary-ink: #ffffff;
+
+    --color-success: #146c2e;
+    --color-success-bg: #e6f4ea;
+
+    --color-warning: #9a4b00;
+    --color-warning-bg: #fdf0e0;
+
+    --color-error: #a4201a;
+    --color-error-bg: #fbe8e6;
+
+    --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  }
+
+  *{ box-sizing: border-box; }
+  html, body{
+    margin:0; padding:0; height:100%;
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-display);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body{
+    display:flex; flex-direction:column;
+    min-height: 100dvh;
+  }
+  button{ font-family: inherit; }
+
+  .app{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    max-width: 640px;
+    width:100%;
+    margin: 0 auto;
+    padding: 16px;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding: 4px 2px 14px;
+  }
+  .topbar .brand{
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: 0.2px;
+  }
+  .change-link{
+    background: none;
+    border: 2px solid var(--color-ink);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+  .change-link:active{ background: var(--color-surface); }
+
+  /* ---------- status banner ---------- */
+  .status-banner{
+    display:flex;
+    align-items:center;
+    gap: 14px;
+    border: 3px solid var(--color-border);
+    border-radius: 14px;
+    padding: 18px 18px;
+    margin-bottom: 18px;
+    min-height: 84px;
+  }
+  .status-banner.waiting{ background: var(--color-warning-bg); border-color: var(--color-warning); }
+  .status-banner.ready{ background: var(--color-primary); border-color: var(--color-primary); }
+  .status-banner.submitting{ background: var(--color-warning-bg); border-color: var(--color-warning); }
+  .status-banner.success{ background: var(--color-success-bg); border-color: var(--color-success); }
+  .status-banner.error{ background: var(--color-error-bg); border-color: var(--color-error); }
+
+  .status-icon{
+    flex: 0 0 auto;
+    width: 48px; height: 48px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .status-text{
+    display:flex;
+    flex-direction:column;
+    gap: 2px;
+  }
+  .status-title{
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.15;
+  }
+  .status-sub{
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .status-banner.waiting .status-title, .status-banner.waiting .status-sub{ color: var(--color-warning); }
+  .status-banner.submitting .status-title, .status-banner.submitting .status-sub{ color: var(--color-warning); }
+  .status-banner.ready .status-title, .status-banner.ready .status-sub{ color: var(--color-primary-ink); }
+  .status-banner.success .status-title, .status-banner.success .status-sub{ color: var(--color-success); }
+  .status-banner.error .status-title, .status-banner.error .status-sub{ color: var(--color-error); }
+
+  .spinner{
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 5px solid rgba(154,75,0,0.25);
+    border-top-color: var(--color-warning);
+    animation: spin 0.9s linear infinite;
+  }
+  @keyframes spin{ to{ transform: rotate(360deg); } }
+
+  /* ---------- signal buttons ---------- */
+  .report-list{
+    display:flex;
+    flex-direction:column;
+    gap: 12px;
+  }
+  .report-btn{
+    display:flex;
+    align-items:center;
+    gap: 16px;
+    width:100%;
+    min-height: 96px;
+    border: 3px solid var(--color-ink);
+    border-radius: 16px;
+    background: var(--color-bg);
+    padding: 14px 18px;
+    text-align:left;
+    cursor:pointer;
+  }
+  .report-btn:active:not(:disabled){ background: var(--color-surface); }
+  .report-btn:disabled{
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+  .report-btn .bars{
+    flex: 0 0 auto;
+    display:flex;
+    align-items:flex-end;
+    gap: 3px;
+    width: 44px;
+    height: 40px;
+  }
+  .report-btn .bars .bar{
+    width: 7px;
+    background: var(--color-ink);
+    border-radius: 2px;
+  }
+  .report-btn .labels{
+    display:flex;
+    flex-direction:column;
+    gap: 2px;
+  }
+  .report-btn .label{
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--color-ink);
+  }
+  .report-btn .sublabel{
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--color-ink-soft);
+  }
+
+  /* ---------- footer identity strip ---------- */
+  .identity-strip{
+    margin-top: 20px;
+    padding-top: 14px;
+    border-top: 2px solid var(--color-surface);
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap: 10px;
+  }
+  .identity-strip .who{
+    font-size: 14px;
+    color: var(--color-ink-soft);
+  }
+  .identity-strip .callsign{
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--color-ink);
+  }
+
+  /* ---------- setup screen ---------- */
+  .setup{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    gap: 22px;
+  }
+  .setup h1{
+    font-size: 26px;
+    font-weight: 800;
+    margin: 0 0 2px;
+  }
+  .setup p.lead{
+    margin:0;
+    color: var(--color-ink-soft);
+    font-size: 16px;
+  }
+  .field label{
+    display:block;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .field input[type="text"]{
+    width:100%;
+    font-size: 22px;
+    font-weight: 700;
+    padding: 16px 14px;
+    border: 3px solid var(--color-ink);
+    border-radius: 12px;
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .field input[type="text"]:focus{
+    outline: 4px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  .radio-grid{
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .radio-choice{
+    border: 3px solid var(--color-ink);
+    border-radius: 12px;
+    padding: 16px 10px;
+    text-align:center;
+    font-size: 17px;
+    font-weight: 700;
+    background: var(--color-bg);
+    cursor:pointer;
+    min-height: 64px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .radio-choice.selected{
+    background: var(--color-primary);
+    color: var(--color-primary-ink);
+    border-color: var(--color-primary);
+  }
+  .setup-continue{
+    width:100%;
+    min-height: 64px;
+    border: none;
+    border-radius: 14px;
+    background: var(--color-primary);
+    color: var(--color-primary-ink);
+    font-size: 20px;
+    font-weight: 800;
+    cursor:pointer;
+  }
+  .setup-continue:disabled{
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .field-note{
+    font-size: 14px;
+    color: var(--color-ink-soft);
+    margin-top: 6px;
+  }
+
+  .hidden{ display:none !important; }
+
+  @media (max-width: 380px){
+    .status-title{ font-size: 21px; }
+    .report-btn .label{ font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ===================== SETUP SCREEN ===================== -->
+  <div id="setup-screen" class="setup hidden">
+    <div>
+      <h1>Before you start</h1>
+      <p class="lead">Tell us who's testing. You'll only do this once on this phone.</p>
+    </div>
+
+    <div class="field">
+      <label for="callsign-input">Your call sign</label>
+      <input id="callsign-input" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="W1ABC" maxlength="10">
+      <div class="field-note">Letters and numbers only.</div>
+    </div>
+
+    <div class="field">
+      <label>Your radio</label>
+      <div class="radio-grid" id="radio-grid">
+        <div class="radio-choice" data-value="Handheld (HT)">Handheld (HT)</div>
+        <div class="radio-choice" data-value="Mobile (Car)">Mobile (Car)</div>
+        <div class="radio-choice" data-value="Base Station">Base Station</div>
+        <div class="radio-choice" data-value="Other">Other</div>
+      </div>
+    </div>
+
+    <div class="field hidden" id="radio-other-field">
+      <label for="radio-other-input">Describe your radio</label>
+      <input id="radio-other-input" type="text" autocomplete="off" placeholder="e.g. Baofeng UV-5R">
+    </div>
+
+    <button class="setup-continue" id="setup-continue" disabled>Start Testing</button>
+  </div>
+
+  <!-- ===================== MAIN SCREEN ===================== -->
+  <div id="main-screen" class="hidden">
+    <div class="topbar">
+      <div class="brand">Repeater Signal Report</div>
+      <button class="change-link" id="change-link">Change Call Sign / Radio</button>
+    </div>
+
+    <div id="status-banner" class="status-banner waiting">
+      <div class="status-icon" id="status-icon"></div>
+      <div class="status-text">
+        <div class="status-title" id="status-title">Getting Your Location</div>
+        <div class="status-sub" id="status-sub">This can take a few seconds. Hold still.</div>
+      </div>
+    </div>
+
+    <div class="report-list" id="report-list"></div>
+
+    <div class="identity-strip">
+      <div class="who">Reporting as <span class="callsign" id="identity-callsign">—</span> · <span id="identity-radio">—</span></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============================================================
+     CONFIGURATION
+     Paste your Google Apps Script Web App URL below. It must end
+     in /exec (not /dev). You get this after deploying Code.gs —
+     see README.md, step "Deploy as a Web App".
+     ============================================================ */
+  const CONFIG = {
+    SCRIPT_URL: "https://script.google.com/macros/s/AKfycbxGX4ccSCWlJYSVv5O1dmVtjtqJQlp9TQIf-KZWpaa1mMd5zuIyBjV066Yfc_lJUmSOLQ/exec",   // <-- REQUIRED before real submissions will work
+    ACCURACY_THRESHOLD_METERS: 50,   // how precise a GPS fix must be before we say "ready"
+    LOCATION_TIMEOUT_MS: 20000,      // how long to wait before showing a location error
+    SUCCESS_DISPLAY_MS: 1800         // how long the "recorded" confirmation stays up
+  };
+
+  // Signal report options. `level` (1-5) and `description` are sent to the backend
+  // as `signalReport` and `signalDescription` respectively.
+const REPORTS = [
+  {
+    level: 5,
+    label: "Great",
+    description: "Clear, strong, reliable communication",
+    bars: 5
+  },
+  {
+    level: 4,
+    label: "Readable",
+    description: "Scratchy but readable",
+    bars: 4
+  },
+  {
+    level: 3,
+    label: "Poor TX",
+    description: "Can hear and access repeater, but transmission is bad",
+    bars: 3
+  },
+  {
+    level: 2,
+    label: "Receive Only",
+    description: "Can hear repeater but cannot access it",
+    bars: 2
+  },
+  {
+    level: 1,
+    label: "No Coverage",
+    description: "Cannot hear or access repeater",
+    bars: 0
+  }
+];
+
+  const ICONS = {
+    location: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.4"/></svg>',
+    check: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>',
+    warn: '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5l10 17.5H2L12 3.5z"/><line x1="12" y1="10" x2="12" y2="14.5"/><circle cx="12" cy="17.3" r="0.4" fill="currentColor"/></svg>'
+  };
+
+  const STORAGE_KEY = "repeaterReport.operatorProfile";
+
+  const els = {
+    setupScreen: document.getElementById("setup-screen"),
+    mainScreen: document.getElementById("main-screen"),
+    callsignInput: document.getElementById("callsign-input"),
+    radioGrid: document.getElementById("radio-grid"),
+    radioOtherField: document.getElementById("radio-other-field"),
+    radioOtherInput: document.getElementById("radio-other-input"),
+    setupContinue: document.getElementById("setup-continue"),
+    changeLink: document.getElementById("change-link"),
+    statusBanner: document.getElementById("status-banner"),
+    statusIcon: document.getElementById("status-icon"),
+    statusTitle: document.getElementById("status-title"),
+    statusSub: document.getElementById("status-sub"),
+    reportList: document.getElementById("report-list"),
+    identityCallsign: document.getElementById("identity-callsign"),
+    identityRadio: document.getElementById("identity-radio")
+  };
+
+  let profile = null;           // { callsign, radioType }
+  let selectedRadioChoice = null;
+  let currentPosition = null;   // { lat, lon, accuracy, gpsTimestamp }
+  let watchId = null;
+  let appState = "waiting";     // waiting | ready | submitting | success | error
+
+  // ---------- persistence (localStorage) ----------
+  // NOTE: localStorage requires the page to be served over http(s) from a real
+  // origin (e.g. GitHub Pages, Netlify, your own web server). If you preview
+  // this file inside a sandboxed viewer, localStorage may be blocked — it will
+  // work normally once hosted, which is how this file is meant to be used.
+  function loadProfile(){
+    try{
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    }catch(e){
+      console.error("Could not read saved profile", e);
+      return null;
+    }
+  }
+
+  function saveProfile(p){
+    try{
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
+    }catch(e){
+      console.error("Could not save profile", e);
+    }
+  }
+
+  // ---------- setup screen ----------
+  function initRadioGrid(){
+    els.radioGrid.querySelectorAll(".radio-choice").forEach(function(el){
+      el.addEventListener("click", function(){
+        els.radioGrid.querySelectorAll(".radio-choice").forEach(function(o){ o.classList.remove("selected"); });
+        el.classList.add("selected");
+        selectedRadioChoice = el.getAttribute("data-value");
+        els.radioOtherField.classList.toggle("hidden", selectedRadioChoice !== "Other");
+        validateSetup();
+      });
+    });
+  }
+
+  function validateSetup(){
+    const callsign = els.callsignInput.value.trim();
+    let radioOk = !!selectedRadioChoice;
+    if(selectedRadioChoice === "Other"){
+      radioOk = els.radioOtherInput.value.trim().length > 0;
+    }
+    els.setupContinue.disabled = !(callsign.length >= 3 && radioOk);
+  }
+
+  function showSetupScreen(prefill){
+    els.mainScreen.classList.add("hidden");
+    els.setupScreen.classList.remove("hidden");
+    els.callsignInput.value = prefill && prefill.callsign ? prefill.callsign : "";
+
+    // Figure out which tile should be pre-selected based on the saved radioType.
+    const knownValues = ["Handheld (HT)", "Mobile (Car)", "Base Station"];
+    if(prefill && prefill.radioType && knownValues.indexOf(prefill.radioType) !== -1){
+      selectedRadioChoice = prefill.radioType;
+    } else if(prefill && prefill.radioType){
+      selectedRadioChoice = "Other";
+    } else {
+      selectedRadioChoice = null;
+    }
+
+    els.radioGrid.querySelectorAll(".radio-choice").forEach(function(el){
+      el.classList.toggle("selected", el.getAttribute("data-value") === selectedRadioChoice);
+    });
+
+    if(selectedRadioChoice === "Other"){
+      els.radioOtherField.classList.remove("hidden");
+      els.radioOtherInput.value = prefill && knownValues.indexOf(prefill.radioType) === -1 ? prefill.radioType : "";
+    } else {
+      els.radioOtherField.classList.add("hidden");
+    }
+    validateSetup();
+    els.callsignInput.focus();
+  }
+
+  function completeSetup(){
+    const callsign = els.callsignInput.value.trim().toUpperCase();
+    const radioType = selectedRadioChoice === "Other"
+      ? els.radioOtherInput.value.trim()
+      : selectedRadioChoice;
+
+    profile = { callsign: callsign, radioType: radioType };
+    saveProfile(profile);
+    els.identityCallsign.textContent = profile.callsign;
+    els.identityRadio.textContent = profile.radioType;
+    els.setupScreen.classList.add("hidden");
+    els.mainScreen.classList.remove("hidden");
+    beginLocationAcquisition();
+  }
+
+  // ---------- report buttons ----------
+  function buildReportButtons(){
+    els.reportList.innerHTML = "";
+    REPORTS.forEach(function(r){
+      const btn = document.createElement("button");
+      btn.className = "report-btn";
+      btn.disabled = true;
+      btn.setAttribute("data-level", r.level);
+
+      const barsWrap = document.createElement("div");
+      barsWrap.className = "bars";
+      for(let i = 1; i <= 5; i++){
+        const bar = document.createElement("div");
+        bar.className = "bar";
+        bar.style.height = (10 + i * 6) + "px";
+        bar.style.opacity = i <= r.bars ? "1" : "0.18";
+        barsWrap.appendChild(bar);
+      }
+
+      const labels = document.createElement("div");
+      labels.className = "labels";
+      labels.innerHTML = '<div class="label">' + r.label + '</div><div class="sublabel">' + r.description + '</div>';
+
+      btn.appendChild(barsWrap);
+      btn.appendChild(labels);
+      btn.addEventListener("click", function(){ handleReportTap(r); });
+      els.reportList.appendChild(btn);
+    });
+  }
+
+  function setReportButtonsEnabled(enabled){
+    els.reportList.querySelectorAll(".report-btn").forEach(function(b){ b.disabled = !enabled; });
+  }
+
+  // ---------- status banner ----------
+  function setStatus(state, title, sub){
+    appState = state;
+    els.statusBanner.className = "status-banner " + state;
+    els.statusTitle.textContent = title;
+    els.statusSub.textContent = sub;
+
+    if(state === "waiting" || state === "submitting"){
+      els.statusIcon.innerHTML = '<div class="spinner"></div>';
+    } else if(state === "ready"){
+      els.statusIcon.innerHTML = ICONS.location;
+    } else if(state === "success"){
+      els.statusIcon.innerHTML = ICONS.check;
+    } else if(state === "error"){
+      els.statusIcon.innerHTML = ICONS.warn;
+    }
+
+    setReportButtonsEnabled(state === "ready");
+  }
+
+  // ---------- location ----------
+  function beginLocationAcquisition(){
+    currentPosition = null;
+    setStatus("waiting", "Getting Your Location", "This can take a few seconds. Hold still.");
+
+    if(!("geolocation" in navigator)){
+      setStatus("error", "Location Not Available", "This phone or browser can't share location. Try a different browser.");
+      return;
+    }
+
+    let timedOut = false;
+    const timeoutTimer = setTimeout(function(){
+      timedOut = true;
+      if(appState === "waiting"){
+        if(watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; }
+        setStatus("error", "Taking Too Long", "Move to an open area, away from buildings, and tap Try Again.");
+        showRetryButton();
+      }
+    }, CONFIG.LOCATION_TIMEOUT_MS);
+
+    if(watchId !== null){
+      navigator.geolocation.clearWatch(watchId);
+    }
+
+    watchId = navigator.geolocation.watchPosition(
+      function(pos){
+        if(timedOut) return;
+        const acc = pos.coords.accuracy;
+        currentPosition = {
+          lat: pos.coords.latitude,
+          lon: pos.coords.longitude,
+          accuracy: acc,
+          gpsTimestamp: new Date(pos.timestamp).toISOString()
+        };
+        if(acc <= CONFIG.ACCURACY_THRESHOLD_METERS){
+          clearTimeout(timeoutTimer);
+          if(watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; }
+          setStatus("ready", "Location Ready", "Tap the button that best describes the repeater signal.");
+        }
+      },
+      function(err){
+        if(timedOut) return;
+        clearTimeout(timeoutTimer);
+        let msg = "Turn on Location for this browser in your phone's Settings, then tap Try Again.";
+        if(err.code === err.TIMEOUT){
+          msg = "Move to an open area, away from buildings, and tap Try Again.";
+        }
+        setStatus("error", "Couldn't Get Your Location", msg);
+        showRetryButton();
+      },
+      { enableHighAccuracy: true, timeout: CONFIG.LOCATION_TIMEOUT_MS, maximumAge: 0 }
+    );
+  }
+
+  function showRetryButton(){
+    els.reportList.innerHTML = "";
+    const btn = document.createElement("button");
+    btn.className = "report-btn";
+    btn.innerHTML = '<div class="labels"><div class="label">Try Again</div><div class="sublabel">Re-check your location</div></div>';
+    btn.addEventListener("click", function(){
+      buildReportButtons();
+      beginLocationAcquisition();
+    });
+    els.reportList.appendChild(btn);
+  }
+
+  // ---------- submission ----------
+  function handleReportTap(report){
+    if(appState !== "ready" || !currentPosition) return;
+
+    setStatus("submitting", "Sending Your Report", "Just a moment.");
+
+    // This object's field names must exactly match what Code.gs expects.
+    const payload = {
+      deviceTimestamp: new Date().toISOString(),
+      callsign: profile.callsign,
+      radioType: profile.radioType,
+      signalReport: report.level,             // integer 1-5
+      signalDescription: report.description,  // e.g. "Full quieting, no noise"
+      latitude: currentPosition.lat,
+      longitude: currentPosition.lon,
+      accuracyMeters: currentPosition.accuracy,
+      gpsTimestamp: currentPosition.gpsTimestamp,
+      testId: new URLSearchParams(window.location.search).get("test") || ""
+    };
+
+    submitReport(payload)
+      .then(function(){
+        setStatus("success", "REPORT RECORDED", "Nice work, " + profile.callsign + ".");
+        setTimeout(function(){
+          buildReportButtons();
+          setStatus("ready", "Location Ready", "Tap the button that best describes the repeater signal.");
+        }, CONFIG.SUCCESS_DISPLAY_MS);
+      })
+      .catch(function(err){
+        console.error("Submission failed:", err);
+        setStatus("error", "Report Didn't Go Through", "Check your signal and tap Try Again.");
+        els.reportList.innerHTML = "";
+        const btn = document.createElement("button");
+        btn.className = "report-btn";
+        btn.innerHTML = '<div class="labels"><div class="label">Try Again</div><div class="sublabel">Resend this report</div></div>';
+        btn.addEventListener("click", function(){
+          buildReportButtons();
+          setStatus("ready", "Location Ready", "Tap the button that best describes the repeater signal.");
+        });
+        els.reportList.appendChild(btn);
+      });
+  }
+
+  function submitReport(payload){
+    if(!CONFIG.SCRIPT_URL || CONFIG.SCRIPT_URL.indexOf("PASTE_YOUR") === 0){
+      return Promise.reject(new Error("SCRIPT_URL is not configured yet. Edit CONFIG.SCRIPT_URL at the top of the <script> block."));
+    }
+    // Content-Type: text/plain keeps this a "simple request" so the browser
+    // does not send a CORS preflight OPTIONS request, which Apps Script
+    // web apps do not handle. Code.gs still parses the body as JSON.
+    return fetch(CONFIG.SCRIPT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(payload)
+    }).then(function(res){
+      if(!res.ok) throw new Error("Server responded with status " + res.status);
+      return res.json();
+    }).then(function(json){
+      if(!json || json.status !== "success"){
+        throw new Error((json && json.message) || "Server reported an error");
+      }
+      return json;
+    });
+  }
+
+  // ---------- wiring ----------
+  els.callsignInput.addEventListener("input", validateSetup);
+  els.radioOtherInput.addEventListener("input", validateSetup);
+  els.setupContinue.addEventListener("click", completeSetup);
+  els.changeLink.addEventListener("click", function(){
+    showSetupScreen(profile);
+  });
+
+  initRadioGrid();
+  buildReportButtons();
+
+  (function init(){
+    profile = loadProfile();
+    if(profile && profile.callsign && profile.radioType){
+      els.identityCallsign.textContent = profile.callsign;
+      els.identityRadio.textContent = profile.radioType;
+      els.setupScreen.classList.add("hidden");
+      els.mainScreen.classList.remove("hidden");
+      beginLocationAcquisition();
+    } else {
+      showSetupScreen(null);
+    }
+  })();
+
+})();
+</script>
+
+</body>
+</html>
